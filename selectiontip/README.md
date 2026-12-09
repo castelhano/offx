@@ -32,8 +32,12 @@ Depois de instalar, reinicie o LibreOffice.
   `VisibleAreaOnScreen`; a origem da grade vem da árvore de janelas (a posição
   absoluta não é confiável no Wayland), com cache até o layout mudar. Ancorada
   no canto inferior direito da última célula, presa à área visível.
-- O balão some ao clicar, ao trocar de janela, ao selecionar uma única célula
-  ou após `AUTO_HIDE_SECONDS` (0 = não some sozinho).
+- O balão some ao clicar, ao pressionar Esc, ao trocar de janela, ao
+  selecionar uma única célula ou após `AUTO_HIDE_SECONDS` (0 = não some
+  sozinho). O Esc não é consumido: o Calc continua tratando a tecla normalmente.
+- Não aparece (nem calcula) ao selecionar linhas ou colunas inteiras, ou a
+  planilha toda (`SKIP_WHOLE_LINES`), nem acima de `MAX_CELLS` células
+  (padrão 200; 0 = sem limite).
 
 Configurações no topo de `python/selectiontip.py`.
 

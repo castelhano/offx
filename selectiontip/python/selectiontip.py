@@ -28,7 +28,9 @@ from com.sun.star.task import XJob
 from com.sun.star.document import XDocumentEventListener
 from com.sun.star.view import XSelectionChangeListener
 from com.sun.star.awt import (XEnhancedMouseClickHandler, XTopWindowListener,
-                              XCallback, WindowDescriptor, Rectangle)
+                              XKeyHandler, XCallback, WindowDescriptor,
+                              Rectangle)
+from com.sun.star.awt.Key import ESCAPE
 from com.sun.star.awt.WindowClass import TOP, SIMPLE
 from com.sun.star.awt.PosSize import POSSIZE
 from com.sun.star.sheet.GeneralFunction import SUM, COUNTNUMS
@@ -42,6 +44,8 @@ AUTO_HIDE_SECONDS = 4.0   # 0 = keep visible while the range stays selected
 OFFSET_X = 6              # px to the right of the selection's last cell
 OFFSET_Y = 6              # px below the selection's last cell
 PAD_X, PAD_Y = 6, 3       # inner padding of the tooltip
+SKIP_WHOLE_LINES = True   # no tooltip for whole rows/columns (or whole sheet)
+MAX_CELLS = 200           # no tooltip above this many cells (0 = no limit)
 # -----------------------------------------------------------------------------
 
 _BORDER = uno.getConstantByName("com.sun.star.awt.WindowAttribute.BORDER")
@@ -84,7 +88,7 @@ class _Hider(unohelper.Base, XCallback):
 
 
 class ViewWatcher(unohelper.Base, XSelectionChangeListener,
-                  XEnhancedMouseClickHandler, XTopWindowListener):
+                  XEnhancedMouseClickHandler, XTopWindowListener, XKeyHandler):
 
     def __init__(self, ctx, controller, on_dispose=None):
         self.ctx = ctx
@@ -104,6 +108,7 @@ class ViewWatcher(unohelper.Base, XSelectionChangeListener,
         self.alive = True
         controller.addSelectionChangeListener(self)
         controller.addEnhancedMouseClickHandler(self)
+        controller.addKeyHandler(self)
         try:
             controller.Frame.ContainerWindow.addTopWindowListener(self)
         except Exception:
@@ -289,6 +294,21 @@ class ViewWatcher(unohelper.Base, XSelectionChangeListener,
         y = gy + int((p.Y + s.Height - va.Y) * vs.Height / va.Height) + OFFSET_Y
         return x, y, gx, gy, vs.Width, vs.Height
 
+    # ------------------------------------------------------------------ limits
+    def _whole_lines(self, addrs):
+        """True if any range spans entire rows or entire columns."""
+        sheet = None
+        for a in addrs:
+            if a.StartRow != 0 and a.StartColumn != 0:
+                continue                # cheap exit for the common case
+            if sheet is None:
+                sheet = self.ctrl.ActiveSheet
+            if a.StartRow == 0 and a.EndRow == sheet.Rows.Count - 1:
+                return True             # whole column(s)
+            if a.StartColumn == 0 and a.EndColumn == sheet.Columns.Count - 1:
+                return True             # whole row(s)
+        return False
+
     # ------------------------------------------------------------------ update
     def update(self):
         sel = self.ctrl.getSelection()
@@ -311,6 +331,10 @@ class ViewWatcher(unohelper.Base, XSelectionChangeListener,
         for a in addrs:
             cells += (a.EndRow - a.StartRow + 1) * (a.EndColumn - a.StartColumn + 1)
         if cells <= 1:
+            return self.hide()
+        if MAX_CELLS and cells > MAX_CELLS:
+            return self.hide()
+        if SKIP_WHOLE_LINES and self._whole_lines(addrs):
             return self.hide()
 
         rows = addrs[0].EndRow - addrs[0].StartRow + 1
@@ -370,6 +394,15 @@ class ViewWatcher(unohelper.Base, XSelectionChangeListener,
     def mouseReleased(self, ev):
         return True
 
+    # ------------------------------------------------------------- XKeyHandler
+    def keyPressed(self, ev):
+        if ev.KeyCode == ESCAPE and self.deadline is not None:
+            self.hide()
+        return False    # never consume: Esc keeps its normal Calc behaviour
+
+    def keyReleased(self, ev):
+        return False
+
     # ------------------------------------------------------ XTopWindowListener
     def windowDeactivated(self, ev):
         self.hide()
@@ -390,6 +423,7 @@ class ViewWatcher(unohelper.Base, XSelectionChangeListener,
             self.cond.notify_all()      # let the timer thread end now
         for fn in (lambda: self.ctrl.removeSelectionChangeListener(self),
                    lambda: self.ctrl.removeEnhancedMouseClickHandler(self),
+                   lambda: self.ctrl.removeKeyHandler(self),
                    lambda: self.ctrl.Frame.ContainerWindow.removeTopWindowListener(self),
                    lambda: self.tip and self.tip.dispose()):
             try:
