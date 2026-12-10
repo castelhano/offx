@@ -45,7 +45,7 @@ OFFSET_X = 6              # px to the right of the selection's last cell
 OFFSET_Y = 6              # px below the selection's last cell
 PAD_X, PAD_Y = 6, 3       # inner padding of the tooltip
 SKIP_WHOLE_LINES = True   # no tooltip for whole rows/columns (or whole sheet)
-MAX_CELLS = 200           # no tooltip above this many cells (0 = no limit)
+MAX_CELLS = 900           # no tooltip above this many cells (0 = no limit)
 # -----------------------------------------------------------------------------
 
 _BORDER = uno.getConstantByName("com.sun.star.awt.WindowAttribute.BORDER")
