@@ -37,7 +37,7 @@ Depois de instalar, reinicie o LibreOffice.
   sozinho). O Esc não é consumido: o Calc continua tratando a tecla normalmente.
 - Não aparece (nem calcula) ao selecionar linhas ou colunas inteiras, ou a
   planilha toda (`SKIP_WHOLE_LINES`), nem acima de `MAX_CELLS` células
-  (padrão 200; 0 = sem limite).
+  (padrão 900; 0 = sem limite).
 
 Configurações no topo de `python/selectiontip.py`.
 
